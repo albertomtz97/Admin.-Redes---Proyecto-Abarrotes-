@@ -1,10 +1,16 @@
 #!/bin/bash
-
 # ==========================================================
 # modulos/respaldo.sh
 # Módulo de respaldo: tar + gzip, tar + bzip2 y rsync.
+# Requiere: lib/comunes.sh cargado antes.
 # ==========================================================
 
+# ------------------------------------------
+# menu_respaldo
+# Menú del módulo. menu.sh lo llama al elegir la opción.
+# Recibe: nada
+# Regresa: 0 al volver al menú principal
+# ------------------------------------------
 menu_respaldo() {
     local opcion
     while true; do
@@ -21,6 +27,14 @@ menu_respaldo() {
     done
 }
 
+# ------------------------------------------
+# respaldo_validar_rutas
+# Revisa origen y destino, los normaliza con realpath y crea el
+# destino si falta. Si algo está mal, avisa con ui_error.
+# Recibe: $1 origen escrito, $2 destino escrito,
+#         $3 y $4 nombres de las variables donde dejar las rutas limpias
+# Regresa: 0 si las rutas sirven, 1 si no
+# ------------------------------------------
 respaldo_validar_rutas() {
     local origen_raw="$1"
     local destino_raw="$2"
@@ -61,6 +75,13 @@ respaldo_validar_rutas() {
     return 0
 }
 
+# ------------------------------------------
+# respaldo_crear_tar
+# LÓGICA: crea <destino>/<carpeta>_<fecha>.tar.gz o .tar.bz2
+# (solo root puede leerlo). Si tar falla, borra el archivo a medias.
+# Recibe: $1 origen, $2 destino (ya validados), $3 formato gz|bz2
+# Regresa: 0 si se creó, 1 si falló
+# ------------------------------------------
 respaldo_crear_tar() {
     local origen="$1"
     local destino="$2"
@@ -91,12 +112,18 @@ respaldo_crear_tar() {
     return 0
 }
 
+# ------------------------------------------
+# respaldo_pantalla_tar
+# PANTALLA: pide carpeta y destino y crea el respaldo tar.
+# Recibe: $1 formato gz|bz2
+# Regresa: 0
+# ------------------------------------------
 respaldo_pantalla_tar() {
     local formato="$1"
     local origen_in destino_in origen destino
 
     origen_in=$(ui_pedir "Carpeta a respaldar (ruta completa)" "$DATOS_DIR") || return 0
-    destino_in=$(ui_pedir "Ruta donde guardar el respaldo" "/tmp/mis_respaldos") || return 0
+    destino_in=$(ui_pedir "Ruta donde guardar el respaldo" "$RESPALDOS_DIR") || return 0
 
     respaldo_validar_rutas "$origen_in" "$destino_in" origen destino || return 0
 
@@ -107,11 +134,18 @@ respaldo_pantalla_tar() {
     fi
 }
 
+# ------------------------------------------
+# respaldo_pantalla_rsync
+# PANTALLA: pide carpeta y destino y copia el contenido con
+# rsync -av (sin --delete; al repetir solo copia lo que cambió).
+# Recibe: nada
+# Regresa: 0
+# ------------------------------------------
 respaldo_pantalla_rsync() {
     local origen_in destino_in origen destino
 
     origen_in=$(ui_pedir "Carpeta a respaldar (ruta completa)" "$DATOS_DIR") || return 0
-    destino_in=$(ui_pedir "Ruta donde guardar el respaldo" "/tmp/mis_respaldos") || return 0
+    destino_in=$(ui_pedir "Ruta donde guardar el respaldo" "$RESPALDOS_DIR") || return 0
 
     respaldo_validar_rutas "$origen_in" "$destino_in" origen destino || return 0
 
