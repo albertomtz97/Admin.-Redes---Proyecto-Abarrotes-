@@ -1,151 +1,318 @@
 #!/bin/bash
 # ==========================================================
 # modulos/gestion.sh
-# Módulo 1: usuarios y grupos de la tienda.
-# VERSIÓN DE TRANSICIÓN: es el código anterior adaptado lo mínimo
-# para funcionar con la nueva base. Se reescribe completo (ver equipo/beto-gestion.md).
+# Módulo Gestión: usuarios, grupos y procesos de la tienda.
 # Requiere: lib/comunes.sh cargado antes.
 # ==========================================================
 
 # ------------------------------------------
 # menu_gestion
-# Menú del módulo de gestión.
+# Menú del módulo. menu.sh lo llama al elegir la opción.
 # Recibe: nada
 # Regresa: 0 al volver al menú principal
 # ------------------------------------------
 menu_gestion() {
-    local op
+    local opcion
     while true; do
-        clear
-        echo "--- GESTIÓN DE USUARIOS ---"
-        echo "1) Agregar usuario"
-        echo "2) Eliminar usuario"
-        echo "3) Consultar grupos"
-        echo "4) Ver usuarios registrados"
-        echo "5) Volver"
-
-        read -rp "Opción: " op
-        case $op in
-            1) agregar_usuario ;;
-            2) eliminar_usuario ;;
-            3) consultar_grupos ;;
-            4) ver_usuarios_registrados ;;
-            5) return 0 ;;
-            *) echo "Inválida"; ui_pausa ;;
+        opcion=$(ui_menu "GESTIÓN" \
+            usuarios "Usuarios" \
+            grupos "Grupos" \
+            procesos "Procesos") || return 0
+        case "$opcion" in
+            usuarios) gestion_menu_usuarios ;;
+            grupos) gestion_menu_grupos ;;
+            procesos) gestion_menu_procesos ;;
         esac
     done
 }
 
 # ------------------------------------------
-# agregar_usuario
-# Crea un usuario comprador o proveedor, lo mete a su grupo
-# y lo guarda en el CSV (formato de 6 columnas).
-# Recibe: nada (pregunta los datos)
-# Regresa: 0
-# ------------------------------------------
-agregar_usuario() {
-    local user r rol grupo tel correo="N/A" empresa="N/A" monto="N/A"
-    read -rp "Nombre del usuario: " user
-    if [ -z "$user" ]; then
-        echo "El nombre no puede estar vacío."; ui_pausa; return 0
-    fi
-    if id "$user" &>/dev/null; then
-        echo "El usuario ya existe."; ui_pausa; return 0
-    fi
-
-    echo "Rol: 1) comprador  2) proveedor"
-    read -rp "Opción: " r
-    case $r in
-        1) rol="comprador"; grupo="compradores" ;;
-        2) rol="proveedor"; grupo="proveedores" ;;
-        *) echo "Rol inválido."; ui_pausa; return 0 ;;
-    esac
-
-    read -rp "Teléfono: " tel
-    if [ "$rol" = "proveedor" ]; then
-        read -rp "Empresa: " empresa
-        read -rp "Correo: " correo
-        read -rp "Monto de pago semanal: " monto
-    fi
-
-    # El grupo se crea solo si no existe
-    getent group "$grupo" &>/dev/null || groupadd "$grupo"
-
-    # -G agrega al grupo extra, -c guarda un comentario
-    if ! useradd -m -G "$grupo" -c "$rol" "$user"; then
-        echo "No se pudo crear el usuario."; ui_pausa; return 0
-    fi
-    passwd "$user"
-
-    if csv_agregar "$CSV_USUARIOS" "$user" "$rol" "$tel" "$correo" "$empresa" "$monto"; then
-        registrar gestion "Usuario agregado: $user ($rol)"
-        echo "Usuario $user creado como $rol."
-    else
-        echo "Usuario creado, pero algún dato tiene comas o está vacío: no se guardó en el CSV."
-    fi
-    ui_pausa
-}
-
-# ------------------------------------------
-# eliminar_usuario
-# Elimina un usuario registrado en el CSV (nunca root ni tu cuenta),
-# con su carpeta personal, y quita su fila del CSV.
-# Recibe: nada (pregunta el usuario)
-# Regresa: 0
-# ------------------------------------------
-eliminar_usuario() {
-    local user r
-    read -rp "Usuario a eliminar: " user
-    if ! csv_existe "$CSV_USUARIOS" 1 "$user"; then
-        echo "Solo se pueden eliminar usuarios creados desde este sistema."
-    elif [[ "$user" == root || "$user" == "${SUDO_USER-}" ]]; then
-        echo "No se puede eliminar ese usuario."
-    else
-        read -rp "¿Seguro que quieres eliminar a $user? (s/n): " r
-        if [ "$r" = "s" ]; then
-            if userdel -r "$user"; then
-                csv_quitar "$CSV_USUARIOS" 1 "$user"
-                registrar gestion "Usuario eliminado: $user"
-                echo "Usuario eliminado."
-            else
-                echo "No se pudo eliminar el usuario."
-            fi
-        fi
-    fi
-    ui_pausa
-}
-
-# ------------------------------------------
-# consultar_grupos
-# Lista grupos del sistema, los grupos de un usuario o los
-# miembros de un grupo.
-# Recibe: nada (pregunta la opción)
-# Regresa: 0
-# ------------------------------------------
-consultar_grupos() {
-    local op u g
-    clear
-    echo "--- GRUPOS DE USUARIOS ---"
-    echo "1) Listar todos los grupos"
-    echo "2) Ver grupos de un usuario"
-    echo "3) Ver miembros de un grupo"
-    read -rp "Opción: " op
-    case $op in
-        1) cut -d: -f1 /etc/group ;;
-        2) read -rp "Usuario: " u; groups "$u" ;;
-        3) read -rp "Grupo: " g; getent group "$g" ;;
-    esac
-    ui_pausa
-}
-
-# ------------------------------------------
-# ver_usuarios_registrados
-# Muestra el CSV de usuarios como tabla.
+# gestion_menu_usuarios
+# Submenú de usuarios: alta, baja y consulta.
 # Recibe: nada
 # Regresa: 0
 # ------------------------------------------
-ver_usuarios_registrados() {
-    clear
-    echo "--- USUARIOS REGISTRADOS ---"
-    ui_tabla_csv "$CSV_USUARIOS"
+gestion_menu_usuarios() {
+    local opcion
+    while true; do
+        opcion=$(ui_menu "USUARIOS" \
+            agregar "Alta de usuario" \
+            borrar "Baja de usuario" \
+            consultar "Consulta de usuarios") || return 0
+        case "$opcion" in
+            agregar) gestion_pantalla_agregar_usuario ;;
+            borrar) gestion_pantalla_borrar_usuario ;;
+            consultar) ui_tabla_csv "$CSV_USUARIOS" ;;
+        esac
+    done
+}
+
+# ------------------------------------------
+# gestion_menu_grupos
+# Submenú de grupos: alta, baja y consulta.
+# Recibe: nada
+# Regresa: 0
+# ------------------------------------------
+gestion_menu_grupos() {
+    local opcion
+    while true; do
+        opcion=$(ui_menu "GRUPOS" \
+            agregar "Alta de grupo" \
+            borrar "Baja de grupo" \
+            consultar "Consulta de grupos") || return 0
+        case "$opcion" in
+            agregar) gestion_pantalla_agregar_grupo ;;
+            borrar) gestion_pantalla_borrar_grupo ;;
+            consultar) ui_comando gestion_listar_grupos ;;
+        esac
+    done
+}
+
+# ------------------------------------------
+# gestion_menu_procesos
+# Submenú de procesos: por usuario activo y del sistema.
+# Recibe: nada
+# Regresa: 0
+# ------------------------------------------
+gestion_menu_procesos() {
+    local opcion
+    while true; do
+        opcion=$(ui_menu "PROCESOS" \
+            usuario "Procesos por usuario activo" \
+            sistema "Procesos del sistema") || return 0
+        case "$opcion" in
+            usuario) gestion_pantalla_procesos_usuario ;;
+            sistema) gestion_mostrar_procesos ps -ef ;;
+        esac
+    done
+}
+
+# ==========================================================
+# Usuarios
+# ==========================================================
+
+# ------------------------------------------
+# gestion_pantalla_agregar_usuario
+# PANTALLA: pide nombre, rol (y empresa/monto si es proveedor),
+# crea la cuenta, le pone contraseña y la guarda en el CSV.
+# Recibe: nada
+# Regresa: 0
+# ------------------------------------------
+gestion_pantalla_agregar_usuario() {
+    local usuario rol grupo empresa="N/A" monto="N/A"
+    usuario=$(ui_pedir "Nombre de usuario") || return 0
+    if ! validar_usuario "$usuario"; then
+        ui_error "Nombre inválido: usa minúsculas, números, _ o - (empieza con letra o _)."
+        return 0
+    fi
+    if id "$usuario" &>/dev/null; then
+        ui_error "El usuario $usuario ya existe."
+        return 0
+    fi
+
+    rol=$(ui_menu "ROL DE $usuario" \
+        comprador "Comprador" \
+        proveedor "Proveedor" \
+        empleado "Empleado") || return 0
+    case "$rol" in
+        comprador) grupo=compradores ;;
+        proveedor) grupo=proveedores ;;
+        empleado) grupo=empleados ;;
+    esac
+
+    if [[ "$rol" == proveedor ]]; then
+        empresa=$(ui_pedir "Empresa") || return 0
+        if ! validar_campo "$empresa"; then
+            ui_error "La empresa no puede tener comas."
+            return 0
+        fi
+        monto=$(ui_pedir "Monto de pago semanal") || return 0
+        if ! validar_monto "$monto"; then
+            ui_error "Monto inválido (ej. 1500 o 1500.50)."
+            return 0
+        fi
+    fi
+
+    if ! gestion_crear_grupo "$grupo" "Grupo de rol $grupo"; then
+        ui_error "No se pudo crear el grupo $grupo."
+        return 0
+    fi
+    if ! useradd -m -G "$grupo" "$usuario"; then
+        ui_error "useradd falló; no se creó $usuario."
+        return 0
+    fi
+    # Sin contraseña la cuenta no sirve: si passwd falla, se deshace todo
+    if ! passwd "$usuario"; then
+        userdel -r "$usuario" &>/dev/null
+        ui_error "No se puso la contraseña; se canceló la creación de $usuario."
+        return 0
+    fi
+    if ! csv_agregar "$CSV_USUARIOS" "$usuario" "$rol" "N/A" "N/A" "$empresa" "$monto"; then
+        ui_error "La cuenta $usuario se creó, pero no se pudo guardar en el CSV."
+        return 0
+    fi
+    registrar gestion "Usuario agregado: $usuario ($rol)"
+    ui_mensaje "Usuario $usuario creado como $rol (grupo $grupo)."
+}
+
+# ------------------------------------------
+# gestion_pantalla_borrar_usuario
+# PANTALLA: borra una cuenta registrada en el CSV (nunca root
+# ni la cuenta de quien usa el sistema), con su carpeta /home.
+# Recibe: nada
+# Regresa: 0
+# ------------------------------------------
+gestion_pantalla_borrar_usuario() {
+    local usuario
+    usuario=$(ui_pedir "Usuario a borrar") || return 0
+    if [[ "$usuario" == root || "$usuario" == "${SUDO_USER-}" ]]; then
+        ui_error "No se permite borrar a $usuario."
+        return 0
+    fi
+    if ! csv_existe "$CSV_USUARIOS" 1 "$usuario"; then
+        ui_error "$usuario no está registrado en el sistema de la tienda."
+        return 0
+    fi
+    ui_confirmar "¿Borrar a $usuario y su carpeta?" || return 0
+
+    userdel -r "$usuario"
+    # userdel -r puede dar error solo por avisos (ej. sin buzón de correo); lo que importa es si la cuenta ya no existe
+    if id "$usuario" &>/dev/null; then
+        ui_error "userdel falló; $usuario sigue existiendo."
+        return 0
+    fi
+    csv_quitar "$CSV_USUARIOS" 1 "$usuario"
+    registrar gestion "Usuario borrado: $usuario"
+    ui_mensaje "Usuario $usuario borrado."
+}
+
+# ==========================================================
+# Grupos
+# ==========================================================
+
+# ------------------------------------------
+# gestion_crear_grupo
+# LÓGICA: crea el grupo en Linux y lo anota en el CSV si falta.
+# No pregunta nada (la usa instalar.sh para los grupos de rol).
+# Si ya existía todo, termina bien sin repetir filas.
+# Recibe: $1 grupo, $2 descripción
+# Regresa: 0 si quedó creado, 1 si falló
+# ------------------------------------------
+gestion_crear_grupo() {
+    local grupo="$1" descripcion="$2"
+    validar_usuario "$grupo" || return 1
+    validar_campo "$descripcion" || return 1
+    if ! getent group "$grupo" >/dev/null; then
+        groupadd "$grupo" || return 1
+    fi
+    if ! csv_existe "$CSV_GRUPOS" 1 "$grupo"; then
+        csv_agregar "$CSV_GRUPOS" "$grupo" "$descripcion" "$(date +%F)" || return 1
+        registrar gestion "Grupo creado: $grupo"
+    fi
+    return 0
+}
+
+# ------------------------------------------
+# gestion_pantalla_agregar_grupo
+# PANTALLA: pide nombre y descripción y llama a gestion_crear_grupo.
+# Recibe: nada
+# Regresa: 0
+# ------------------------------------------
+gestion_pantalla_agregar_grupo() {
+    local grupo descripcion
+    grupo=$(ui_pedir "Nombre del grupo") || return 0
+    if ! validar_usuario "$grupo"; then
+        ui_error "Nombre inválido: usa minúsculas, números, _ o - (empieza con letra o _)."
+        return 0
+    fi
+    if csv_existe "$CSV_GRUPOS" 1 "$grupo"; then
+        ui_error "El grupo $grupo ya está registrado."
+        return 0
+    fi
+    descripcion=$(ui_pedir "Descripción") || return 0
+    if gestion_crear_grupo "$grupo" "$descripcion"; then
+        ui_mensaje "Grupo $grupo creado."
+    else
+        ui_error "No se pudo crear el grupo (la descripción no puede tener comas)."
+    fi
+}
+
+# ------------------------------------------
+# gestion_pantalla_borrar_grupo
+# PANTALLA: borra un grupo registrado en el CSV (nunca los 3 de rol).
+# Recibe: nada
+# Regresa: 0
+# ------------------------------------------
+gestion_pantalla_borrar_grupo() {
+    local grupo
+    grupo=$(ui_pedir "Grupo a borrar") || return 0
+    case "$grupo" in
+        compradores|proveedores|empleados)
+            ui_error "$grupo es un grupo de rol; no se puede borrar."
+            return 0 ;;
+    esac
+    if ! csv_existe "$CSV_GRUPOS" 1 "$grupo"; then
+        ui_error "$grupo no está registrado en el sistema de la tienda."
+        return 0
+    fi
+    ui_confirmar "¿Borrar el grupo $grupo?" || return 0
+    if ! groupdel "$grupo"; then
+        ui_error "groupdel falló; el grupo $grupo no se borró."
+        return 0
+    fi
+    csv_quitar "$CSV_GRUPOS" 1 "$grupo"
+    registrar gestion "Grupo borrado: $grupo"
+    ui_mensaje "Grupo $grupo borrado."
+}
+
+# ------------------------------------------
+# gestion_listar_grupos
+# Imprime cada grupo del CSV con su descripción y sus miembros
+# (los toma de getent group).
+# Recibe: nada
+# Regresa: 0
+# ------------------------------------------
+gestion_listar_grupos() {
+    local grupo descripcion fecha miembros
+    printf '%-20s %-30s %s\n' "GRUPO" "DESCRIPCIÓN" "MIEMBROS"
+    while IFS=, read -r grupo descripcion fecha; do
+        miembros=$(getent group "$grupo" | cut -d: -f4)
+        printf '%-20s %-30s %s\n' "$grupo" "$descripcion" "${miembros:-(sin miembros)}"
+    done < <(tail -n +2 "$CSV_GRUPOS" 2>/dev/null)
+}
+
+# ==========================================================
+# Procesos (solo consultan, no cambian nada)
+# ==========================================================
+
+# ------------------------------------------
+# gestion_pantalla_procesos_usuario
+# PANTALLA: muestra quién tiene sesión, pide un usuario y
+# muestra sus procesos.
+# Recibe: nada
+# Regresa: 0
+# ------------------------------------------
+gestion_pantalla_procesos_usuario() {
+    local usuario
+    ui_comando who
+    usuario=$(ui_pedir "Usuario") || return 0
+    if ! id "$usuario" &>/dev/null; then
+        ui_error "El usuario $usuario no existe."
+        return 0
+    fi
+    gestion_mostrar_procesos ps -u "$usuario" -o user,pid,%cpu,%mem,etime,cmd
+}
+
+# ------------------------------------------
+# gestion_mostrar_procesos
+# Corre el comando ps dado y muestra su salida con scroll (q = salir).
+# Recibe: el comando y sus argumentos
+# Regresa: 0
+# ------------------------------------------
+gestion_mostrar_procesos() {
+    local temporal
+    temporal=$(mktemp) || { ui_error "No se pudo crear un archivo temporal."; return 0; }
+    "$@" > "$temporal"
+    ui_archivo "$temporal"
+    rm -f "$temporal"
 }
