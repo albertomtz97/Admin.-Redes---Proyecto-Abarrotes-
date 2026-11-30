@@ -1,6 +1,8 @@
-# Pruebas para el reporte (lo que está en `main`)
+# Pruebas y capturas para el reporte
 
-Guía para probar lo que ya está unido en `main` y tomar las capturas del reporte.
+Guía para probar lo que ya está en `main` y tomar las capturas que van en
+[reporte.md](reporte.md). Cada captura tiene un número de figura del reporte; si la guardas con
+el nombre exacto en `docs/capturas/`, aparece sola en el reporte.
 
 | Parte | Estado en `main` |
 |---|---|
@@ -10,11 +12,17 @@ Guía para probar lo que ya está unido en `main` y tomar las capturas del repor
 | Tareas (Brian) | Falta: el menú dice "Módulo no disponible todavía" |
 | Seguridad (Gonzalo) | Falta: el menú dice "Módulo no disponible todavía" |
 
-**Cómo usar esta guía:** sigue los pasos en orden. Donde dice 📸 toma una captura y guárdala con
-el nombre que se indica (ej. `01-instalador.png`), así quedan ordenadas para el reporte.
-
 En los menús: escribe el **número** de la opción y Enter. `0` regresa o sale. En las preguntas,
 `q` cancela y Enter acepta el valor que aparece entre corchetes `[ ]`.
+
+## Reglas para las capturas
+
+1. **Captura solo la terminal:** haz clic en ella y presiona `Alt` + `Impr Pant`.
+2. **Toma la captura cuando aparezca el mensaje, antes de presionar Enter.** Al presionar Enter
+   el menú borra la pantalla.
+3. Antes de empezar agranda la letra (`Ctrl` + `+`, 2 o 3 veces) y maximiza la terminal.
+4. En cada captura debe verse **lo que escribiste y la respuesta del sistema**.
+5. Renómbrala con el nombre de la tabla y muévela a `docs/capturas/` (ver el final de la guía).
 
 ---
 
@@ -22,173 +30,151 @@ En los menús: escribe el **número** de la opción y Enter. `0` regresa o sale.
 
 ```bash
 cd ~/Escritorio/Admin.-Redes---Proyecto-Abarrotes-
-git checkout main
-git pull
+git switch erick/pruebas-reporte
+git fetch
+git merge origin/main        # trae lo último de main
+mkdir -p docs/capturas
 ```
 
-## 1. Pruebas automáticas
+| Fig. | Archivo | Comando | Qué debe verse en la captura |
+|---|---|---|---|
+| 1 | `00-estructura.png` | `clear; tree -L 2 -I 'respaldos\|docs'` | El árbol de carpetas: `menu.sh`, `instalar.sh`, `lib/`, `modulos/`, `datos/`, `logs/`, `pruebas/` |
 
-```bash
-./pruebas/correr_todas.sh
-```
+## 1. Pruebas automáticas e instalador
 
-**Debe salir:** una lista de líneas con `OK`, el resumen `65 OK, 0 FALLA` y al final `Todas las pruebas pasaron.`
-📸 `01-pruebas-automaticas.png`
+| Fig. | Archivo | Comando | Qué debe verse en la captura |
+|---|---|---|---|
+| 2 | `01-pruebas-automaticas.png` | `clear; ./pruebas/correr_todas.sh` | Las últimas líneas `OK`, el resumen `65 OK, 0 FALLA` y `Todas las pruebas pasaron.` |
+| 3 | `02-instalador.png` | `clear; sudo ./instalar.sh` | El resumen final con los pasos `[hecho]` / `[ya estaba]` |
 
-## 2. Instalador
+## 2. Menú principal
 
-```bash
-sudo ./instalar.sh
-```
-
-**Debe salir:** pasos marcados con `[hecho]` o `[ya estaba]` y un resumen al final. Si lo corres
-otra vez, todo sale como `[ya estaba]` (se puede correr varias veces sin romper nada).
-📸 `02-instalador.png` (el resumen final)
-
-## 3. Menú principal
-
-```bash
-sudo ./menu.sh
-```
-
-**Debe salir:** el menú "ADMINISTRACIÓN · TIENDA DE ABARROTES" con 5 opciones y `0) Salir`.
-📸 `03-menu-principal.png`
-
-Prueba extra (sin sudo):
-
-```bash
-./menu.sh
-```
-
-**Debe salir:** `Este sistema debe ejecutarse con sudo (ejemplo: sudo ./menu.sh)` y el menú no abre. 📸 `03b-menu-sin-sudo.png`
+| Fig. | Archivo | Comando | Qué debe verse en la captura |
+|---|---|---|---|
+| 4 | `03-menu-principal.png` | `sudo ./menu.sh` | El título "ADMINISTRACIÓN · TIENDA DE ABARROTES", las 5 opciones y `0) Salir` |
+| 5 | `03b-menu-sin-sudo.png` | `clear; ./menu.sh` | El comando sin sudo y el mensaje `Este sistema debe ejecutarse con sudo (ejemplo: sudo ./menu.sh)` |
 
 ---
 
-## 4. Gestión → Usuarios
+## 3. Gestión → Usuarios
 
 Menú principal → `1` Actividades de gestión → `1` Usuarios.
 
-| # | Prueba | Qué escribir | Debe salir | 📸 |
-|---|---|---|---|---|
-| 4.1 | Alta de comprador | `1` → `juan` → rol `1` (Comprador) → contraseña 2 veces | "Usuario juan creado como comprador (grupo compradores)" | `04-alta-comprador.png` |
-| 4.2 | Alta de proveedor | `1` → `lala` → rol `2` → empresa `Lala` → monto `1500` → contraseña | "Usuario lala creado como proveedor" | `05-alta-proveedor.png` |
-| 4.3 | Alta de empleado | `1` → `maria` → rol `3` → contraseña | "Usuario maria creado como empleado" | `06-alta-empleado.png` |
-| 4.4 | Consulta | `3` | Tabla con juan, lala (con empresa y monto) y maria | `07-consulta-usuarios.png` |
-| 4.5 | Error: nombre inválido | `1` → `Juan Perez` | "Nombre inválido..." | `08-error-nombre.png` |
-| 4.6 | Error: ya existe | `1` → `juan` | "El usuario juan ya existe." | `09-error-ya-existe.png` |
-| 4.7 | Error: monto inválido | `1` → `bimbo` → rol `2` → empresa `Bimbo` → monto `mil` | "Monto inválido..." | `10-error-monto.png` |
-| 4.8 | Error: borrar root | `2` → `root` | "No se permite borrar a root." | `11-error-borrar-root.png` |
-| 4.9 | Baja | `2` → `maria` → `s` | "Usuario maria borrado." | `12-baja-usuario.png` |
+| Fig. | Archivo | Qué escribir | Qué debe verse en la captura |
+|---|---|---|---|
+| 6 | `04-alta-comprador.png` | `1` → `juan` → rol `1` → contraseña 2 veces | El nombre `juan`, el menú de rol, las preguntas de contraseña y "Usuario juan creado como comprador (grupo compradores)." |
+| 7 | `05-alta-proveedor.png` | `1` → `lala` → rol `2` → empresa `Lala` → monto `1500` → contraseña | Empresa `Lala`, monto `1500` y "Usuario lala creado como proveedor (grupo proveedores)." |
+| 8 | `06-alta-empleado.png` | `1` → `maria` → rol `3` → contraseña | "Usuario maria creado como empleado (grupo empleados)." |
+| 9 | `07-consulta-usuarios.png` | `3` | La tabla con juan, lala (con `Lala` y `1500`) y maria |
+| 10 | `08-error-nombre.png` | `1` → `Juan Perez` | `Juan Perez` y "ERROR: Nombre inválido..." |
+| 11 | `09-error-ya-existe.png` | `1` → `juan` | "ERROR: El usuario juan ya existe." |
+| 12 | `10-error-monto.png` | `1` → `bimbo` → rol `2` → empresa `Bimbo` → monto `mil` | Monto `mil` y "ERROR: Monto inválido (ej. 1500 o 1500.50)." |
+| 13 | `11-error-borrar-root.png` | `2` → `root` | "ERROR: No se permite borrar a root." |
+| 14 | `12-baja-usuario.png` | `2` → `maria` → `s` | La pregunta "¿Borrar a maria y su carpeta? (s/n)", la `s` y "Usuario maria borrado." |
 
-Comprobar en Linux (en otra terminal):
+En **otra terminal** (deja el menú abierto):
 
-```bash
-id juan              # debe mostrar el grupo compradores
-id maria             # debe decir "no existe ese usuario"
-ls /home             # juan y lala tienen carpeta; maria ya no
-```
+| Fig. | Archivo | Comando | Qué debe verse en la captura |
+|---|---|---|---|
+| 15 | `13-comprobar-usuarios-linux.png` | `clear; id juan; id lala; id maria; ls /home` | juan en `compradores`, lala en `proveedores`, maria "no existe ese usuario" y `/home` sin maria |
 
-📸 `13-comprobar-usuarios-linux.png`
-
-## 5. Gestión → Grupos
+## 4. Gestión → Grupos
 
 Gestión → `2` Grupos.
 
-| # | Prueba | Qué escribir | Debe salir | 📸 |
-|---|---|---|---|---|
-| 5.1 | Alta | `1` → `cajeros` → descripción `Cajeros de turno` | "Grupo cajeros creado." | `14-alta-grupo.png` |
-| 5.2 | Consulta | `3` | Lista de grupos con descripción y miembros (juan en compradores, lala en proveedores) | `15-consulta-grupos.png` |
-| 5.3 | Error: grupo de rol | `2` → `compradores` | "compradores es un grupo de rol; no se puede borrar." | `16-error-grupo-rol.png` |
-| 5.4 | Error: no registrado | `2` → `noexiste` | "noexiste no está registrado..." | `17-error-grupo-noexiste.png` |
-| 5.5 | Baja | `2` → `cajeros` → `s` | "Grupo cajeros borrado." | `18-baja-grupo.png` |
+| Fig. | Archivo | Qué escribir | Qué debe verse en la captura |
+|---|---|---|---|
+| 16 | `14-alta-grupo.png` | `1` → `cajeros` → `Cajeros de turno` | "Grupo cajeros creado." |
+| 17 | `15-consulta-grupos.png` | `3` | La lista con `cajeros`, `compradores` (juan) y `proveedores` (lala) |
+| 18 | `16-error-grupo-rol.png` | `2` → `compradores` | "ERROR: compradores es un grupo de rol; no se puede borrar." |
+| 19 | `17-error-grupo-noexiste.png` | `2` → `noexiste` | "ERROR: noexiste no está registrado en el sistema de la tienda." |
+| 20 | `18-baja-grupo.png` | `2` → `cajeros` → `s` | "Grupo cajeros borrado." |
+| 21 | `19-comprobar-grupos-linux.png` | En otra terminal: `clear; getent group compradores proveedores cajeros` | compradores con juan, proveedores con lala, y cajeros ya no aparece |
 
-Comprobar: `getent group compradores` (debe mostrar a juan). 📸 `19-comprobar-grupos-linux.png`
-
-## 6. Gestión → Procesos
+## 5. Gestión → Procesos
 
 Gestión → `3` Procesos.
 
-| # | Prueba | Qué escribir | Debe salir | 📸 |
-|---|---|---|---|---|
-| 6.1 | Por usuario activo | `1` → aparece quién tiene sesión (`who`) → escribe tu usuario (`ericks`) | Tabla de procesos de ese usuario (USER, PID, %CPU, %MEM...). `q` para salir | `20-procesos-usuario.png` |
-| 6.2 | Del sistema | `2` | Todos los procesos (`ps -ef`). Flechas para moverte, `q` para salir | `21-procesos-sistema.png` |
-| 6.3 | Error | `1` → `fantasma` | "El usuario fantasma no existe." | `22-error-procesos.png` |
-
----
-
-## 7. Respaldo
-
-Menú principal → `3` Respaldo de la información. Las rutas propuestas entre `[ ]` son la carpeta
-`datos/` del proyecto (origen) y la carpeta `respaldos/` (destino); con Enter las aceptas.
-
-| # | Prueba | Qué escribir | Debe salir | 📸 |
-|---|---|---|---|---|
-| 7.1 | tar + gzip | `1` → Enter → Enter | Una línea `ls -lh` con el archivo `datos_<fecha>.tar.gz` y "Respaldo completado correctamente." | `23-respaldo-gzip.png` |
-| 7.2 | tar + bzip2 | `2` → Enter → Enter | Archivo `datos_<fecha>.tar.bz2` | `24-respaldo-bzip2.png` |
-| 7.3 | rsync | `3` → Enter → `/tmp/copia_datos` | Lista de archivos copiados y "Sincronización rsync completada." | `25-respaldo-rsync.png` |
-| 7.4 | rsync otra vez | Repite 7.3 | Casi no copia nada (solo copia lo que cambió) | `26-rsync-incremental.png` |
-| 7.5 | Error: ruta relativa | `1` → `datos` | "Ambas rutas deben empezar con /." | `27-error-ruta.png` |
-| 7.6 | Error: no existe | `1` → `/noexiste` → Enter | "La carpeta de origen no existe" | `28-error-origen.png` |
-| 7.7 | Error: destino dentro del origen | `1` → `/tmp/copia_datos` → `/tmp/copia_datos/sub` | "El destino no puede ser la misma carpeta de origen ni estar dentro de ella." | `29-error-destino.png` |
-
-Comprobar que los respaldos sirven (en otra terminal):
-
-```bash
-sudo ls -lh respaldos/                       # los .tar.gz y .tar.bz2
-sudo tar -tzf respaldos/datos_*.tar.gz       # contenido del gzip
-sudo tar -tjf respaldos/datos_*.tar.bz2      # contenido del bzip2
-ls /tmp/copia_datos                          # los CSV copiados por rsync
-```
-
-📸 `30-comprobar-respaldos.png`
-
----
-
-## 8. Bitácora
-
-Menú principal → `5` Ver bitácora.
-
-| # | Prueba | Debe salir | 📸 |
+| Fig. | Archivo | Qué escribir | Qué debe verse en la captura |
 |---|---|---|---|
-| 8.1 | `1` Todo | Todas las acciones con fecha, usuario y módulo | `31-bitacora-todo.png` |
-| 8.2 | `3` Gestión | Solo altas y bajas de usuarios y grupos | `32-bitacora-gestion.png` |
-| 8.3 | `5` Respaldo | Solo los respaldos hechos | `33-bitacora-respaldo.png` |
+| 22 | `20-procesos-usuario.png` | `1` → Enter → `ericks` | La tabla con columnas USER, PID, %CPU, %MEM, ELAPSED, CMD (sales con `q`) |
+| 23 | `21-procesos-sistema.png` | `2` | El inicio de la lista `ps -ef` (UID, PID, PPID...) con procesos de root (sales con `q`) |
+| 24 | `22-error-procesos.png` | `1` → Enter → `fantasma` | La salida de `who` y "ERROR: El usuario fantasma no existe." |
 
-## 9. Módulos que faltan
-
-Menú principal → `2` Tareas y → `4` Seguridad: por ahora sale "Módulo no disponible todavía.".
-No va en el reporte final; cuando Brian y Gonzalo los suban, se agregan sus pruebas aquí.
-
-## 10. Limpiar al terminar
-
-Desde el menú: Gestión → Usuarios → Baja de `juan` y de `lala`. Después:
-
-```bash
-rm -rf /tmp/copia_datos
-```
+En la opción `1` primero aparece la salida de `who` (quién tiene sesión). Si quieres que se vea
+en la figura 22, toma antes otra captura con el nombre `20a-who.png`.
 
 ---
 
-## Cómo tomar capturas en la máquina virtual
+## 6. Respaldo
 
-**Dentro de AlmaLinux (GNOME)**, con el teclado dentro de la VM (haz clic en la ventana primero):
+Menú principal → `3` Respaldo de la información. Enter acepta las rutas propuestas: la carpeta
+`datos/` (origen) y `respaldos/` (destino).
+
+| Fig. | Archivo | Qué escribir | Qué debe verse en la captura |
+|---|---|---|---|
+| 25 | `23-respaldo-gzip.png` | `1` → Enter → Enter | Las dos rutas, la línea `ls -lh` con `datos_<fecha>.tar.gz` y "Respaldo completado correctamente." |
+| 26 | `24-respaldo-bzip2.png` | `2` → Enter → Enter | Igual, con `datos_<fecha>.tar.bz2` |
+| 27 | `25-respaldo-rsync.png` | `3` → Enter → `/tmp/copia_datos` | La lista de archivos `.csv` copiados, el resumen `sent ... bytes` y "Sincronización rsync completada." |
+| 28 | `26-rsync-incremental.png` | Repite la anterior | El resumen de rsync **sin** lista de CSV (no había cambios) |
+| 29 | `27-error-ruta.png` | `1` → `datos` → Enter | "ERROR: Ambas rutas deben empezar con /." |
+| 30 | `28-error-origen.png` | `1` → `/noexiste` → Enter | "ERROR: La carpeta de origen no existe: /noexiste" |
+| 31 | `29-error-destino.png` | `1` → `/tmp/copia_datos` → `/tmp/copia_datos/sub` | "ERROR: El destino no puede ser la misma carpeta de origen ni estar dentro de ella." |
+
+En **otra terminal**:
+
+| Fig. | Archivo | Comando | Qué debe verse en la captura |
+|---|---|---|---|
+| 32 | `30-comprobar-respaldos.png` | `clear; sudo sh -c 'ls -lh respaldos/; tar -tzf respaldos/datos_*.tar.gz'; ls /tmp/copia_datos` | Los dos archivos de respaldo con su tamaño, la lista de CSV dentro del `.tar.gz` y los CSV copiados por rsync |
+
+## 7. Bitácora
+
+Menú principal → `5` Ver bitácora. Se abre con scroll; sales con `q`.
+
+| Fig. | Archivo | Qué escribir | Qué debe verse en la captura |
+|---|---|---|---|
+| 33 | `31-bitacora-todo.png` | `1` | Líneas `fecha \| usuario \| módulo \| mensaje` de base, gestión y respaldo |
+| 34 | `32-bitacora-gestion.png` | `3` | Solo líneas de `gestion` (usuarios y grupos agregados y borrados) |
+| 35 | `33-bitacora-respaldo.png` | `5` | Solo líneas de `respaldo` (los dos tar y las dos rsync) |
+
+## 8. Módulos que faltan
+
+Tareas (Brian) y Seguridad (Gonzalo): cuando los suban a `main` agrego aquí sus pruebas y
+capturas, y en el reporte las secciones 4.6 y 4.8.
+
+## 9. Limpiar al terminar
+
+Desde el menú: Gestión → Usuarios → Baja de `juan` y de `lala`. Después: `rm -rf /tmp/copia_datos`
+
+---
+
+## Cómo tomar, renombrar y subir las capturas
+
+**Tomar** (con clic dentro de la VM):
 
 | Tecla | Qué captura |
 |---|---|
+| `Alt` + `Impr Pant` | Solo la ventana activa. **Usa esta** |
 | `Impr Pant` | Toda la pantalla |
-| `Alt` + `Impr Pant` | Solo la ventana activa (la terminal). **La mejor para el reporte** |
 | `Shift` + `Impr Pant` | Un área que eliges con el mouse |
 
-Se guardan solas en la carpeta **Imágenes** (`~/Imágenes`) con la fecha en el nombre.
-Para renombrarlas: `mv ~/Imágenes/"Captura de pantalla"*.png ~/Imágenes/04-alta-comprador.png`
-(o con clic derecho → Renombrar en el gestor de Archivos).
+Si la tecla no responde: menú de VirtualBox **Ver → Tomar captura de pantalla** (`Ctrl derecho` +
+`E`), pero esa se guarda en tu computadora y no en la VM.
 
-**Desde VirtualBox** (si la tecla no funciona dentro de la VM): menú **Ver → Tomar captura de
-pantalla** (o `Ctrl derecho` + `E`). Te pregunta dónde guardarla en tu computadora.
+**Renombrar y mover:** se guardan en `~/Imágenes` como "Captura de pantalla de ... .png". Después
+de cada captura renombra la última:
 
-**Pasar las capturas a tu computadora** para el reporte: activa en VirtualBox
-**Dispositivos → Arrastrar y soltar → Bidireccional** (necesita las Guest Additions) o súbelas a
-tu correo o Drive desde Firefox dentro de la VM.
+```bash
+mv "$(ls -t ~/Imágenes/*.png | head -1)" docs/capturas/04-alta-comprador.png
+```
 
-**Consejos:** agranda la letra de la terminal (`Ctrl` + `+`) para que se lea bien, y limpia la
-pantalla con `clear` antes de cada prueba.
+**Ver el reporte con las imágenes:** abre `docs/reporte.md` en GitHub (o en VS Code con
+`Ctrl` + `Shift` + `V`). Si una figura no aparece, revisa que el nombre del archivo sea exacto.
+
+**Subir al repo** cuando las tengas:
+
+```bash
+git add docs/capturas/
+git commit -m "docs: capturas del reporte"
+git push
+```
