@@ -44,44 +44,56 @@ seguridad_monitoreo() {
     done
 }
 
-# 1. Nagios: inicia servicios web/monitoreo y abre la interfaz en el navegador
+# 1. Nagios: verifica instalación/permisos, inicia servicios y abre la interfaz web
 seguridad_nagios() {
+    requiere nagios nagios || return 0
+
+    if [[ "$EUID" -ne 0 ]]; then
+        ui_error "Se requieren privilegios de root para iniciar los servicios de Nagios. Ejecuta el menú con sudo."
+        return 0
+    fi
+
     if ! systemctl start httpd php-fpm nagios; then
         ui_error "No se pudieron iniciar los servicios de Nagios (httpd, php-fpm, nagios). Revisa con: systemctl status httpd php-fpm nagios"
         return 0
     fi
 
-    if ! abrir_como_usuario xdg-open http://localhost/nagios; then
-        ui_mensaje "Servicios iniciados, pero no se pudo abrir el navegador (sin escritorio). Abre manualmente: http://localhost/nagios (usuario: nagiosadmin)"
-    else
-        ui_mensaje "Nagios abierto en http://localhost/nagios — Inicia sesión con usuario 'nagiosadmin' y la contraseña que definiste en instalar.sh."
-    fi
+    registrar seguridad "Servicios de Nagios iniciados (httpd, php-fpm, nagios)"
 
-    registrar seguridad "Nagios abierto"
+    if ! abrir_como_usuario xdg-open http://localhost/nagios; then
+        ui_mensaje "Servicios iniciados, pero no se pudo abrir el navegador (sin entorno gráfico). Abre manualmente: http://localhost/nagios (usuario: nagiosadmin)"
+    else
+        registrar seguridad "Interfaz web de Nagios abierta en navegador"
+        ui_mensaje "Nagios abierto en http://localhost/nagios — Inicia sesión con usuario 'nagiosadmin' y la contraseña definida en instalar.sh."
+    fi
 }
 
-# 2. Wireshark: detecta interfaz por defecto y abre capturando en vivo
+# 2. Wireshark: detecta interfaz por defecto (IPv4/IPv6) y captura en vivo
 seguridad_wireshark() {
     requiere wireshark wireshark || return 0
 
     local interfaz
-    interfaz=$(ip route show default | awk '{for (i=1; i<NF; i++) if ($i=="dev") {print $(i+1); exit}}')
+    interfaz=$(ip -4 route show default | awk '{for (i=1; i<NF; i++) if ($i=="dev") {print $(i+1); exit}}')
 
     if [[ -z "$interfaz" ]]; then
-        ui_error "No se detectó conexión de red (no hay interfaz con ruta por defecto)."
+        interfaz=$(ip -6 route show default | awk '{for (i=1; i<NF; i++) if ($i=="dev") {print $(i+1); exit}}')
+    fi
+
+    if [[ -z "$interfaz" ]]; then
+        ui_error "No se detectó conexión de red activa (sin ruta por defecto IPv4 ni IPv6)."
         return 0
     fi
 
     if ! abrir_como_usuario wireshark -i "$interfaz" -k; then
-        ui_error "No se pudo abrir Wireshark. Se necesita ejecutar el menú desde el escritorio gráfico (revisa logs/gui.log)."
+        ui_error "No se pudo abrir Wireshark. Verifica que estás en entorno gráfico y que tu usuario pertenece al grupo 'wireshark' (revisa logs/gui.log)."
         return 0
     fi
 
-    registrar seguridad "Wireshark abierto capturando en interfaz $interfaz"
+    registrar seguridad "Wireshark abierto capturando en vivo en interfaz $interfaz"
     ui_mensaje "Wireshark iniciado capturando en vivo en la interfaz: $interfaz"
 }
 
-# 3. nmap: 5 opciones de escaneo con validación de objetivo y avance cada 5s
+# 3. nmap: 5 modos de escaneo con verificación de permisos, soporte IPv6 y validación
 seguridad_nmap() {
     requiere nmap nmap || return 0
 
@@ -91,8 +103,8 @@ seguridad_nmap() {
             equipos "Equipos conectados (-sn)" \
             puertos "Puertos abiertos (--open)" \
             versiones "Versiones de servicios (-sV)" \
-            so "Sistema operativo (-O)" \
-            completo "Completo, tarda más (-A)") || return 0
+            so "Sistema operativo (-O, requiere root)" \
+            completo "Completo, tarda más (-A, requiere root)") || return 0
 
         case "$op" in
             equipos)
@@ -117,15 +129,26 @@ seguridad_nmap() {
                 ;;
         esac
 
-        objetivo=$(ui_pedir "IP o red a escanear (ej. localhost o 192.168.1.0/24)") || continue
-
-        if [[ ! "$objetivo" =~ ^[A-Za-z0-9][A-Za-z0-9./-]*$ ]]; then
-            ui_error "Objetivo inválido: '$objetivo'. Solo se aceptan letras, números, puntos, '/' y '-', sin empezar con '-'."
+        if [[ ("$parametro" == "-O" || "$parametro" == "-A") && "$EUID" -ne 0 ]]; then
+            ui_error "El escaneo '$descripcion' ($parametro) requiere privilegios de root. Ejecuta el menú con sudo."
             continue
         fi
 
-        if ui_comando nmap --stats-every 5s "$parametro" "$objetivo"; then
-            registrar seguridad "Escaneo nmap ($descripcion: $parametro) a $objetivo"
+        objetivo=$(ui_pedir "IPv4, IPv6, rango CIDR, dominio o lista separada por comas (ej. localhost, 192.168.1.0/24 o fe80::1)") || continue
+
+        # Acepta IPv4, IPv6 (:), CIDR (/), dominios (.), listas (,) y guiones internos (-); bloquea guion inicial
+        if [[ ! "$objetivo" =~ ^[A-Za-z0-9][A-Za-z0-9.:/,-]*$ || "$objetivo" == *".."* ]]; then
+            ui_error "Objetivo inválido: '$objetivo'. Usa IPv4, IPv6, CIDR o dominios válidos sin empezar con '-'."
+            continue
+        fi
+
+        local -a nmap_args=(--stats-every 5s)
+        if [[ "$objetivo" == *:* ]]; then
+            nmap_args+=(-6)
+        fi
+
+        if ui_comando nmap "${nmap_args[@]}" "$parametro" "$objetivo"; then
+            registrar seguridad "Escaneo nmap ($descripcion: ${nmap_args[*]} $parametro) a $objetivo"
         else
             ui_error "El escaneo nmap ($parametro) sobre '$objetivo' falló o fue interrumpido."
         fi
