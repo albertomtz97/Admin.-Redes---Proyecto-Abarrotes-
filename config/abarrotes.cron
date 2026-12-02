@@ -5,3 +5,8 @@
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
 MAILTO=""
+
+# Pago a distribuidores, viernes 18:00
+0 18 * * 5 root @BASE_DIR@/tareas/pago_distribuidores.sh
+# Reporte de disco, diario 08:00
+0 8 * * * root df -h >> @BASE_DIR@/logs/disco.log
