@@ -16,7 +16,7 @@ source "$BASE_DIR/lib/comunes.sh"
 
 PAQUETES=(
     cronie at tar gzip bzip2 rsync xfsdump nmap wireshark
-    httpd php-fpm httpd-tools xdg-utils nagios
+    httpd php-fpm httpd-tools xdg-utils dialog nagios
     nagios-plugins-ping nagios-plugins-disk nagios-plugins-users
     nagios-plugins-procs nagios-plugins-load nagios-plugins-swap
     nagios-plugins-ssh nagios-plugins-http

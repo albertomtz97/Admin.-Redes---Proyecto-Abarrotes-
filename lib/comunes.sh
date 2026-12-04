@@ -122,8 +122,9 @@ abrir_como_usuario() {
 # ==========================================================
 # Pantallas (modo texto). Regla: lo que se dibuja va a la
 # terminal (stderr); solo la respuesta va a stdout, para poder
-# capturarla con $(...). En la fase 2 (interfaz gráfica) solo
-# cambia esta sección; los módulos no se tocan.
+# capturarla con $(...). La interfaz de ventanas (lib/dialogo.sh)
+# vuelve a definir estas mismas funciones con dialog; los módulos
+# no se tocan.
 # ==========================================================
 
 # ------------------------------------------

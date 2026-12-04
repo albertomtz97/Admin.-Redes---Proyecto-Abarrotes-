@@ -60,7 +60,7 @@ Razonamiento y opciones: ver [rationale.md](rationale.md).
 | Lenguaje | Bash 5 | Lo que evalúa la materia; ya hay código en Bash. |
 | Patrón | Monolito modular: `menu.sh` + `lib/comunes.sh` + `modulos/*.sh` cargados con `source` | Un programa simple; cada módulo es un archivo con un dueño. |
 | Interfaz fase 1 | Texto (`echo`/`read`) detrás de la capa `ui_*` | Primero que funcione; la interfaz se cambia después en un solo archivo. |
-| Interfaz fase 2 | Pendiente (zenity va adelante) | La decides cuando termines de estudiar interfaces; ver Follow-up. |
+| Interfaz fase 2 | dialog (ventanas en la terminal) en `lib/dialogo.sh`, que vuelve a definir las `ui_*` | Se probó zenity y no gustó; dialog funciona también por SSH y sin escritorio, y no toca los módulos. Con `--texto` o sin dialog se queda el menú de texto. |
 | Datos | Archivos CSV en `datos/` | Ya lo usan, se leen con `awk`/`column`, alcanzan para este tamaño. |
 | Bitácora | `logs/bitacora.log`, formato `fecha \| usuario \| modulo \| mensaje` | Permite filtrar por módulo. |
 | Tareas programadas | cronie (`/etc/cron.d/`) y at (`atd`) | Requisito; vienen en AlmaLinux. |
@@ -204,7 +204,7 @@ El resto de la comunicación entre módulos es por los CSV de arriba.
 
 ## Follow-up
 
-- [ ] **Interfaz fase 2**: cuando termines la fase 1 y hayas estudiado interfaces, corre `/architect interfaz fase 2`. Zenity va adelante; implica ejecutar zenity como `$SUDO_USER` (igual que `abrir_como_usuario`) y decidir qué pasa sin escritorio (la versión de texto ya existirá como respaldo).
+- [x] **Interfaz fase 2**: hecha con dialog (`lib/dialogo.sh`, pruebas en `pruebas/probar_dialogo.sh`). Se descartó zenity: no gustó cómo se veía.
 - [x] Borrados `docs/arquitectura.md`, `docs/plan.md` y `docs/modulos/`; el README y `docs/requisitos.md` apuntan a este spec.
 - [ ] Servidores MCP para nmap, Wireshark o Nagios: pospuesto. Solo tienen sentido si el agente trabaja desde la AlmaLinux; los candidatos encontrados son comunitarios (`nagios-mcp`, `wireshark-mcp`, `mcp-nmap`).
 - [ ] Registrar en un `AGENTS.md` del proyecto los dos skills instalados (lo hace `/sync` o `/audit`).

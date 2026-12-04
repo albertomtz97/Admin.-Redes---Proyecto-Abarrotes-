@@ -36,5 +36,6 @@ Enunciado oficial y decisiones: [docs/requisitos.md](docs/requisitos.md).
 
 ```bash
 sudo ./instalar.sh   # una vez
-sudo ./menu.sh
+sudo ./menu.sh           # menú con ventanas en la terminal (dialog)
+sudo ./menu.sh --texto   # menú de texto simple
 ```

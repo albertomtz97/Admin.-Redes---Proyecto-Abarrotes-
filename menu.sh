@@ -1,7 +1,9 @@
 #!/bin/bash
 # ==========================================================
 # menu.sh
-# Punto de entrada del sistema: sudo ./menu.sh
+# Punto de entrada del sistema:
+#     sudo ./menu.sh            ventanas en la terminal (dialog)
+#     sudo ./menu.sh --texto    menú de texto simple
 # Carga la librería común y los módulos que existan, y muestra
 # el menú principal. Si un módulo todavía no existe, su opción
 # avisa "Módulo no disponible todavía" en lugar de fallar.
@@ -69,15 +71,31 @@ base_ver_bitacora() {
 }
 
 # ------------------------------------------
+# base_elegir_interfaz
+# Usa las ventanas de dialog (lib/dialogo.sh) si dialog está
+# instalado y hay terminal; si no, se queda el menú de texto.
+# Recibe: $1 (opcional) --texto para forzar el menú de texto
+# Regresa: 0
+# ------------------------------------------
+base_elegir_interfaz() {
+    [[ "${1-}" == --texto ]] && return 0
+    if command -v dialog >/dev/null 2>&1 && [[ -t 0 && -t 2 && "${TERM:-dumb}" != dumb ]]; then
+        source "$DIR/lib/dialogo.sh"
+    fi
+    return 0
+}
+
+# ------------------------------------------
 # base_principal
-# Revisa root, prepara carpetas y archivos de datos, y muestra el
-# menú principal hasta que el usuario elige Salir.
-# Recibe: nada
+# Revisa root, elige la interfaz, prepara carpetas y archivos de
+# datos, y muestra el menú principal hasta que el usuario elige Salir.
+# Recibe: $1 (opcional) --texto, ver base_elegir_interfaz
 # Regresa: 0 al salir
 # ------------------------------------------
 base_principal() {
     local opcion
     verificar_root
+    base_elegir_interfaz "${1-}"
     mkdir -p "$DATOS_DIR" "$(dirname "$LOG_FILE")" "$RESPALDOS_DIR"
     chmod 700 "$RESPALDOS_DIR"
     csv_asegurar "$CSV_USUARIOS" "$ENC_USUARIOS"
@@ -97,7 +115,8 @@ base_principal() {
             *) base_abrir_modulo "$opcion" ;;
         esac
     done
+    [[ -t 2 ]] && clear >&2
     printf 'Hasta luego.\n' >&2
 }
 
-base_principal
+base_principal "$@"
