@@ -93,13 +93,14 @@ gestion_menu_procesos() {
 
 # ------------------------------------------
 # gestion_pantalla_agregar_usuario
-# PANTALLA: pide nombre, rol (y empresa/monto si es proveedor),
+# PANTALLA: pide nombre, rol, teléfono, correo (opcional)
+# (y empresa/monto si es proveedor),
 # crea la cuenta, le pone contraseña y la guarda en el CSV.
 # Recibe: nada
 # Regresa: 0
 # ------------------------------------------
 gestion_pantalla_agregar_usuario() {
-    local usuario rol grupo empresa="N/A" monto="N/A"
+    local usuario rol grupo telefono correo empresa="N/A" monto="N/A"
     usuario=$(ui_pedir "Nombre de usuario") || return 0
     if ! validar_usuario "$usuario"; then
         ui_error "Nombre inválido: usa minúsculas, números, _ o - (empieza con letra o _)."
@@ -119,6 +120,18 @@ gestion_pantalla_agregar_usuario() {
         proveedor) grupo=proveedores ;;
         empleado) grupo=empleados ;;
     esac
+
+    telefono=$(ui_pedir "Teléfono (10 dígitos)") || return 0
+    if ! validar_telefono "$telefono"; then
+        ui_error "Teléfono inválido: escribe 10 dígitos, sin espacios ni guiones."
+        return 0
+    fi
+    # El correo es opcional: con Enter se queda en N/A
+    correo=$(ui_pedir "Correo (Enter si no tiene)" "N/A") || return 0
+    if [[ "$correo" != N/A ]] && ! validar_correo "$correo"; then
+        ui_error "Correo inválido (ej. ventas@lala.com.mx)."
+        return 0
+    fi
 
     if [[ "$rol" == proveedor ]]; then
         empresa=$(ui_pedir "Empresa") || return 0
@@ -147,7 +160,7 @@ gestion_pantalla_agregar_usuario() {
         ui_error "No se puso la contraseña; se canceló la creación de $usuario."
         return 0
     fi
-    if ! csv_agregar "$CSV_USUARIOS" "$usuario" "$rol" "N/A" "N/A" "$empresa" "$monto"; then
+    if ! csv_agregar "$CSV_USUARIOS" "$usuario" "$rol" "$telefono" "$correo" "$empresa" "$monto"; then
         ui_error "La cuenta $usuario se creó, pero no se pudo guardar en el CSV."
         return 0
     fi
@@ -295,7 +308,7 @@ gestion_listar_grupos() {
 gestion_pantalla_procesos_usuario() {
     local usuario
     ui_comando who
-    usuario=$(ui_pedir "Usuario") || return 0
+    usuario=$(ui_pedir "¿De qué usuario quieres ver los procesos?") || return 0
     if ! id "$usuario" &>/dev/null; then
         ui_error "El usuario $usuario no existe."
         return 0
